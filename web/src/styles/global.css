@@ -1,0 +1,32 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  @apply font-abeezee bg-primary text-white min-h-screen antialiased;
+}
+
+a {
+  @apply text-accent hover:underline;
+  transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
+  transition-duration: 150ms;
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+
+}
+
+button {
+  @apply transition-all duration-150 ease-in-out;
+  font-family: inherit;
+}
+
+input, select, textarea {
+  @apply rounded border border-gray-300 px-2 py-3 shadow-sm outline-none bg-primary text-white;
+}
+
+section {
+  @apply mb-8;
+}
+
+.card {
+  @apply rounded-xl border border-gray-600 bg-primary p-4 shadow-sm;
+}

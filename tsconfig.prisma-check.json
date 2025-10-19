@@ -1,0 +1,13 @@
+{
+  "compilerOptions": {
+    "target": "ES2020",
+    "module": "commonjs",
+    "moduleResolution": "node",
+    "skipLibCheck": true,
+    "strict": false
+  },
+  "include": [
+    "web/src/temp/prisma-check.ts",
+    "prisma/generated/prisma/**/*.d.ts"
+  ]
+}

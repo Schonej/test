@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: smartwrestler-server
+    env: node
+    rootDir: server
+    buildCommand: npm install && npm run generate
+    preDeployCommand: npx prisma migrate deploy --schema=./prisma/schema.prisma
+    startCommand: npm run start
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: smartwrestler-db
+          property: connectionString

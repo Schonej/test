@@ -1,0 +1,3 @@
+-- AlterTable
+ALTER TABLE "User" ALTER COLUMN "data_source" SET DATA TYPE VARCHAR(255),
+ALTER COLUMN "phone_number" SET DATA TYPE VARCHAR(50);

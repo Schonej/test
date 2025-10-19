@@ -1,0 +1,673 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                       Int       @id @default(autoincrement())
+  username                 String    @unique @db.VarChar(100)
+  first_name               String    @db.VarChar(255)
+  last_name                String    @db.VarChar(255)
+  full_name                String?   @db.VarChar(511)
+  email                    String    @unique @db.VarChar(255)
+  password                 String    @db.VarChar(255)
+  roles                    Role[]
+  sex                      String?   @db.VarChar(10)
+  weight_class             String?   @db.VarChar(10)
+  weight_at_weigh_in       Int?
+  state_rank               Int?
+  win_count                Int?      @default(0)
+  loss_count               Int?      @default(0)
+  has_weighed_in           Boolean?  @default(false)
+  date_of_birth            DateTime? @db.Date
+  age                      Int?
+  division                 Division?
+  experience_level         String?   @db.VarChar(50)
+  data_source              String?   @db.VarChar(255)
+  device_token             String?   @db.VarChar(255)
+  phone_number             String?   @db.VarChar(50)
+  profile_picture_url      String?   @db.VarChar(511)
+  flags                    Json?
+  is_test                  Boolean?  @default(false)
+  schoolId                 Int?
+  teamId                   Int?
+  parentId                 Int?
+  created_at               DateTime  @default(now())
+  updated_at               DateTime  @updatedAt
+  pendingConsent           Boolean   @default(false)
+  isMinor                  Boolean   @default(false)
+  emailVerified            Boolean   @default(false)
+  verificationToken        String?
+  verificationTokenExpires DateTime?
+
+  weightLogs             WeightLog[]
+  weightGoals            WeightGoal[]
+  userEvents             Notification[]           @relation("NotificationEvents")
+  sentNotifications      Notification[]           @relation("Sender")
+  receivedNotifications  Notification[]           @relation("Receiver")
+  payments               Payment[]
+  roleAssignments        RoleAssignment[]
+  subscriptions          Subscription[]
+  coachedTeams           TeamCoach[]
+  tournamentRegistration TournamentRegistration[]
+
+  weighIns WeighIn[] @relation("WeighInSubject")
+
+  verifiedWeighIns WeighIn[] @relation("WeighInVerifier")
+
+  systemLogs SystemLog[] @relation("UserLogs")
+  actedLogs  SystemLog[] @relation("LogActor")
+
+  athleteMediaConsent    MediaConsent[]     @relation("AthleteMediaConsent")
+  athleteMedicalConsent  MedicalConsent[]   @relation("AthleteMedicalConsent")
+  parentMediaConsent     MediaConsent[]     @relation("ParentMediaConsent")
+  parentMedicalConsent   MedicalConsent[]   @relation("ParentMedicalConsent")
+  parentLiabilityConsent LiabilityConsent[] @relation("ParentLiabilityConsent")
+
+  createdTournaments   Tournament[] @relation("Creator")
+  organizedTournaments Tournament[] @relation("Organizer")
+  editedTournaments    Tournament[] @relation("Editor")
+
+  following           Follower[]           @relation("UserFollowing")
+  followers           Follower[]           @relation("UserFollowers")
+  MatchAsCompetitor1  Match[]              @relation("Competitor1")
+  MatchAsCompetitor2  Match[]              @relation("Competitor2")
+  MatchAsWinner       Match[]              @relation("Winner")
+  tournamentWrestlers TournamentWrestler[] @relation("UserTournamentWrestler")
+
+  parent   User?  @relation("UserParent", fields: [parentId], references: [id])
+  children User[] @relation("UserParent")
+
+  school School?   @relation(fields: [schoolId], references: [id])
+  team   TeamClub? @relation("TeamMembers", fields: [teamId], references: [id])
+}
+
+model SignupRequest {
+  id          Int      @id @default(autoincrement())
+  email       String   @unique
+  password    String
+  role        Role
+  dateOfBirth DateTime @db.Date // ← stored as a DATE, not TIMESTAMP
+  data        Json
+  token       String   @unique
+  expiresAt   DateTime
+  createdAt   DateTime @default(now())
+  parentEmail String?  @db.VarChar(255)
+
+  @@index([expiresAt])
+  @@index([parentEmail])
+}
+
+model PasswordResetRequest {
+  id        Int      @id @default(autoincrement())
+  email     String
+  token     String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([email])
+  @@index([expiresAt])
+}
+
+model MediaConsent {
+  id           Int      @id @default(autoincrement())
+  tournamentId Int
+  userId       Int // athlete’s User.id
+  parentId     Int // who signed
+  consentGiven Boolean  @default(false)
+  timestamp    DateTime @default(now())
+
+  tournament Tournament @relation("TournamentToMediaConsent", fields: [tournamentId], references: [id])
+  athlete    User       @relation("AthleteMediaConsent", fields: [userId], references: [id])
+  parent     User       @relation("ParentMediaConsent", fields: [parentId], references: [id])
+
+  @@unique([tournamentId, userId]) // one per registration
+  @@index([tournamentId, userId, parentId])
+}
+
+model MedicalConsent {
+  id           Int      @id @default(autoincrement())
+  tournamentId Int
+  userId       Int
+  parentId     Int
+  consentGiven Boolean  @default(false)
+  timestamp    DateTime @default(now())
+
+  tournament Tournament @relation("TournamentToMedicalConsent", fields: [tournamentId], references: [id])
+  athlete    User       @relation("AthleteMedicalConsent", fields: [userId], references: [id])
+  parent     User       @relation("ParentMedicalConsent", fields: [parentId], references: [id])
+
+  @@unique([tournamentId, userId])
+  @@index([tournamentId, userId, parentId])
+}
+
+model LiabilityConsent {
+  id           Int      @id @default(autoincrement())
+  tournamentId Int
+  parentId     Int
+  consentGiven Boolean  @default(false)
+  timestamp    DateTime @default(now())
+
+  tournament Tournament @relation("TournamentToLiabilityConsent", fields: [tournamentId], references: [id])
+  parent     User       @relation("ParentLiabilityConsent", fields: [parentId], references: [id])
+
+  @@unique([tournamentId, parentId])
+  @@index([tournamentId, parentId])
+}
+
+model Follower {
+  id          Int      @id @default(autoincrement())
+  userId      Int
+  followerId  Int
+  followed_at DateTime @default(now())
+
+  follower   User        @relation("UserFollowing", fields: [followerId], references: [id])
+  user       User        @relation("UserFollowers", fields: [userId], references: [id])
+  systemLogs SystemLog[] @relation("FollowerLogs")
+
+  @@unique([userId, followerId])
+}
+
+model School {
+  id        Int      @id @default(autoincrement())
+  source_id String?  @unique
+  name      String
+  street    String
+  city      String
+  state     String   @db.Char(2)
+  zip       String
+  country   String   @default("USA")
+  latitude  Float?
+  longitude Float?
+  is_test   Boolean? @default(false)
+  level     String?  @db.VarChar(50)
+
+  teams      TeamClub[]
+  users      User[]
+  systemLogs SystemLog[] @relation("SchoolLogs")
+}
+
+model TeamClub {
+  id         Int      @id @default(autoincrement())
+  name       String
+  is_test    Boolean? @default(false)
+  created_at DateTime @default(now())
+  updated_at DateTime @default(now())
+  schoolId   Int
+
+  school     School      @relation(fields: [schoolId], references: [id])
+  coaches    TeamCoach[]
+  members    User[]      @relation("TeamMembers")
+  systemLogs SystemLog[] @relation("TeamClubLogs")
+}
+
+model Sport {
+  id          Int          @id @default(autoincrement())
+  name        String       @unique
+  is_test     Boolean?     @default(false)
+  tournaments Tournament[]
+}
+
+model TournamentType {
+  id          Int          @id @default(autoincrement())
+  name        String       @unique
+  is_test     Boolean?     @default(false)
+  tournaments Tournament[]
+}
+
+model BracketStructure {
+  id          Int          @id @default(autoincrement())
+  name        String       @unique
+  is_test     Boolean?     @default(false)
+  tournaments Tournament[]
+}
+
+model Tournament {
+  id                    Int              @id @default(autoincrement())
+  name                  String
+  slug                  String           @unique @db.VarChar(255)
+  date                  DateTime
+  registration_deadline DateTime?
+  status                TournamentStatus @default(UPCOMING)
+  street                String?
+  city                  String?
+  state                 String?          @db.Char(2)
+  zip                   String?
+  country               String?          @default("USA")
+  latitude              Float?
+  longitude             Float?
+  entry_fee             Int?
+  max_participants      Int?
+  num_mats              Int?
+  description           String?
+  source                String?
+  flags                 Json?
+  is_test               Boolean?         @default(false)
+  created_by            Int
+  updated_by            Int?
+  created_at            DateTime         @default(now())
+  updated_at            DateTime         @updatedAt
+  sportId               Int
+  typeId                Int
+  bracketId             Int
+  organizerId           Int
+  affiliationId         Int?
+  affiliationType       AffiliationType  @default(OPEN)
+  location_venue        String?
+
+  weigh_in_mode                WeighInMode @default(ONSITE)
+  weigh_in_start_at            DateTime?
+  weigh_in_end_at              DateTime?
+  weigh_in_unit                MassUnit    @default(LBS)
+  weigh_in_variance_lbs        Int?
+  weigh_in_require_attestation Boolean     @default(false)
+  weigh_in_require_photo       Boolean     @default(false)
+  weigh_in_location            String?
+  weigh_in_notes               String?
+
+  matches             Match[]
+  notifications       Notification[]
+  payments            Payment[]
+  roleAssignments     RoleAssignment[]
+  bracketStructure    BracketStructure         @relation(fields: [bracketId], references: [id])
+  creator             User                     @relation("Creator", fields: [created_by], references: [id])
+  organizer           User                     @relation("Organizer", fields: [organizerId], references: [id])
+  sport               Sport                    @relation(fields: [sportId], references: [id])
+  tournamentType      TournamentType           @relation(fields: [typeId], references: [id])
+  editor              User?                    @relation("Editor", fields: [updated_by], references: [id])
+  registrations       TournamentRegistration[]
+  tournamentWrestlers TournamentWrestler[]     @relation("TournamentTournamentWrestler")
+  weighIns            WeighIn[]
+  systemLogs          SystemLog[]              @relation("TournamentLogs")
+  mediaConsents       MediaConsent[]           @relation("TournamentToMediaConsent")
+  medicalConsents     MedicalConsent[]         @relation("TournamentToMedicalConsent")
+  liabilityConsents   LiabilityConsent[]       @relation("TournamentToLiabilityConsent")
+  weightLogs          WeightLog[]
+
+  @@index([date, status])
+}
+
+model TournamentWrestler {
+  id                 Int       @id @default(autoincrement())
+  is_test            Boolean?  @default(false)
+  registered_at      DateTime  @default(now())
+  seedNumber         Int?
+  division           Division?
+  checked_in         Boolean?  @default(false)
+  userId             Int
+  tournamentId       Int
+  weight_class       String?
+  mediaConsent       Boolean   @default(false)
+  mediaConsentAt     DateTime? // when they signed
+  mediaConsentBy     Int? // parent’s User.id
+  liabilityConsent   Boolean   @default(false) // did parent sign?
+  liabilityConsentAt DateTime? // when they signed
+  liabilityConsentBy Int? // parent’s User.id
+  medicalConsentAt   DateTime? // when medical waiver signed
+  medicalConsentBy   Int? // parent’s User.id
+  medicalConsent     Boolean   @default(false)
+
+  tournament Tournament @relation("TournamentTournamentWrestler", fields: [tournamentId], references: [id])
+  user       User       @relation("UserTournamentWrestler", fields: [userId], references: [id])
+
+  @@unique([userId, tournamentId])
+  @@index([tournamentId, checked_in])
+  @@index([tournamentId, liabilityConsentBy])
+  @@index([tournamentId, medicalConsentBy])
+  @@index([tournamentId, mediaConsentBy])
+}
+
+model Match {
+  id                Int       @id @default(autoincrement())
+  is_test           Boolean?  @default(false)
+  scheduled_at      DateTime?
+  durationMinutes   Int?
+  scoreCompetitor1  Int?
+  scoreCompetitor2  Int?
+  round             Int?
+  video_url         String?   @db.VarChar(511)
+  tournamentId      Int
+  competitor1Id     Int
+  competitor2Id     Int
+  winnerId          Int?
+  matNumber         Int
+  status            String?
+  division          Division?
+  weight_class      String?
+  score_type        String?   @default("Regular")
+  win_method        String?   @default("Decision")
+  round_label       String?
+  durationSeconds   Int? // added for UI convenience
+  durationTotalTime Int? // combined duration in seconds
+  actualStartTime   DateTime? @map("actual_start_time") // for live-tracking override
+  is_completed      Boolean?  @default(false) @map("is_completed")
+  is_bye            Boolean?  @default(false) @map("is_bye")
+  is_forfeit        Boolean?  @default(false) @map("is_forfeit")
+
+  competitor1 User        @relation("Competitor1", fields: [competitor1Id], references: [id])
+  competitor2 User        @relation("Competitor2", fields: [competitor2Id], references: [id])
+  tournament  Tournament  @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  winner      User?       @relation("Winner", fields: [winnerId], references: [id])
+  systemLogs  SystemLog[] @relation("MatchLogs")
+
+  @@index([scheduled_at])
+  @@index([round])
+  @@index([tournamentId, scheduled_at])
+}
+
+model WeighIn {
+  id            Int      @id @default(autoincrement())
+  weight        Int
+  is_test       Boolean? @default(false)
+  recorded_at   DateTime @default(now())
+  attemptNumber Int?
+  station       String?
+  stationWorker String?
+  userId        Int
+  tournamentId  Int
+
+  source           WeighInSource @default(ONSITE)
+  status           WeighInStatus @default(PENDING)
+  attestedByParent Boolean       @default(false)
+  photoUrl         String?
+  verifiedByUserId Int?
+  verifiedAt       DateTime?
+  reviewNotes      String?
+
+  tournament Tournament @relation(fields: [tournamentId], references: [id])
+
+  user User @relation("WeighInSubject", fields: [userId], references: [id])
+
+  verifiedBy User? @relation("WeighInVerifier", fields: [verifiedByUserId], references: [id])
+
+  systemLogs SystemLog[] @relation("WeighInLogs")
+
+  @@index([tournamentId, userId, status])
+}
+
+model Notification {
+  id          Int              @id @default(autoincrement())
+  type        NotificationType
+  channel     String?
+  message     String
+  payload     Json?
+  is_test     Boolean?         @default(false)
+  sent_at     DateTime         @default(now())
+  status      String?
+  subject     String?          @db.VarChar(255)
+  templateKey String?          @db.VarChar(255)
+  attachments Json?
+
+  tournamentId Int?
+  senderId     Int?
+  receiverId   Int?
+  userId       Int?
+
+  tournament Tournament? @relation(fields: [tournamentId], references: [id])
+  sender     User?       @relation("Sender", fields: [senderId], references: [id])
+  receiver   User?       @relation("Receiver", fields: [receiverId], references: [id])
+  userEvents User?       @relation("NotificationEvents", fields: [userId], references: [id])
+  systemLogs SystemLog[] @relation("NotificationLogs")
+
+  @@index([senderId, receiverId, type])
+  @@index([receiverId])
+  @@index([senderId])
+  @@index([type])
+  @@index([channel])
+  @@index([status])
+}
+
+model RoleAssignment {
+  id           Int      @id @default(autoincrement())
+  role         Role
+  is_test      Boolean? @default(false)
+  assigned_at  DateTime @default(now())
+  userId       Int
+  tournamentId Int
+
+  tournament Tournament  @relation(fields: [tournamentId], references: [id])
+  user       User        @relation(fields: [userId], references: [id])
+  systemLogs SystemLog[] @relation("RoleAssignmentLogs")
+
+  @@unique([userId, tournamentId, role])
+}
+
+model TournamentRegistration {
+  id            Int                @id @default(autoincrement())
+  tournamentId  Int
+  userId        Int
+  feePaid       Boolean
+  status        RegistrationStatus @default(PENDING)
+  registered_at DateTime           @default(now())
+  is_test       Boolean?           @default(false)
+  created_at    DateTime           @default(now())
+  updated_at    DateTime           @default(now())
+
+  tournament Tournament  @relation(fields: [tournamentId], references: [id])
+  user       User        @relation(fields: [userId], references: [id])
+  systemLogs SystemLog[] @relation("TournamentRegistrationLogs")
+
+  @@index([status])
+}
+
+model Payment {
+  id            Int           @id @default(autoincrement())
+  stripe_charge String        @unique @map("stripe_charge")
+  name          String?
+  amount        Int
+  currency      String        @db.Char(3)
+  status        PaymentStatus @default(INITIATED)
+  created_at    DateTime      @default(now()) @map("created_at")
+
+  userId       Int
+  tournamentId Int
+
+  user       User        @relation(fields: [userId], references: [id])
+  tournament Tournament  @relation(fields: [tournamentId], references: [id])
+  systemLogs SystemLog[] @relation("PaymentLogs")
+
+  @@index([status])
+  @@map("payments")
+}
+
+model Subscription {
+  id                  Int                @id @default(autoincrement())
+  stripe_subscription String             @unique
+  status              SubscriptionStatus @default(ACTIVE)
+  created_at          DateTime           @default(now())
+  updated_at          DateTime           @default(now())
+  userId              Int
+  plan                String             @db.VarChar(50) // e.g. "free", "coach", "team"
+  followLimit         Int?               @default(2) // max wrestlers this subscription can follow
+
+  user       User        @relation(fields: [userId], references: [id])
+  systemLogs SystemLog[] @relation("SubscriptionLogs")
+
+  @@index([status])
+}
+
+model TeamCoach {
+  id          Int      @id @default(autoincrement())
+  coachId     Int
+  teamId      Int
+  assigned_at DateTime @default(now())
+  is_test     Boolean? @default(false)
+
+  coach User     @relation(fields: [coachId], references: [id])
+  club  TeamClub @relation(fields: [teamId], references: [id])
+
+  @@unique([coachId, teamId])
+}
+
+model SystemLog {
+  id         Int      @id @default(autoincrement())
+  message    String
+  type       String // 'user', 'match', 'tournament', 'auth', etc.
+  actorId    Int? // who performed the action
+  targetType String? // what was affected (e.g. 'tournament')
+  targetId   Int? // the ID of the affected entity
+  metadata   Json? // optional data blob (e.g. bracketId, matNumber)
+  createdAt  DateTime @default(now())
+
+  actor                    User?                   @relation("LogActor", fields: [actorId], references: [id])
+  userId                   Int?
+  user                     User?                   @relation("UserLogs", fields: [userId], references: [id])
+  followerId               Int?
+  follower                 Follower?               @relation("FollowerLogs", fields: [followerId], references: [id])
+  schoolId                 Int?
+  school                   School?                 @relation("SchoolLogs", fields: [schoolId], references: [id])
+  teamClubId               Int?
+  teamClub                 TeamClub?               @relation("TeamClubLogs", fields: [teamClubId], references: [id])
+  tournamentId             Int?
+  tournament               Tournament?             @relation("TournamentLogs", fields: [tournamentId], references: [id])
+  matchId                  Int?
+  match                    Match?                  @relation("MatchLogs", fields: [matchId], references: [id])
+  weighInId                Int?
+  weighIn                  WeighIn?                @relation("WeighInLogs", fields: [weighInId], references: [id])
+  notificationId           Int?
+  notification             Notification?           @relation("NotificationLogs", fields: [notificationId], references: [id])
+  roleAssignmentId         Int?
+  roleAssignment           RoleAssignment?         @relation("RoleAssignmentLogs", fields: [roleAssignmentId], references: [id])
+  tournamentRegistrationId Int?
+  tournamentRegistration   TournamentRegistration? @relation("TournamentRegistrationLogs", fields: [tournamentRegistrationId], references: [id])
+  paymentId                Int?
+  payment                  Payment?                @relation("PaymentLogs", fields: [paymentId], references: [id])
+  subscriptionId           Int?
+  subscription             Subscription?           @relation("SubscriptionLogs", fields: [subscriptionId], references: [id])
+}
+
+model TokenBlacklist {
+  id        Int      @id @default(autoincrement())
+  token     String   @unique
+  createdAt DateTime @default(now())
+}
+
+model WeightLog {
+  id           Int             @id @default(autoincrement())
+  userId       Int
+  weight       Int
+  unit         MassUnit        @default(LBS)
+  source       WeightLogSource @default(UNKNOWN)
+  recorded_at  DateTime        @default(now())
+  notes        String?
+  tournamentId Int? // optional: tie a log to an event
+
+  user       User        @relation(fields: [userId], references: [id])
+  tournament Tournament? @relation(fields: [tournamentId], references: [id])
+
+  @@index([userId, recorded_at])
+}
+
+model WeightGoal {
+  id            Int       @id @default(autoincrement())
+  userId        Int
+  target_weight Int
+  unit          MassUnit  @default(LBS)
+  target_date   DateTime?
+  is_active     Boolean   @default(true)
+  created_at    DateTime  @default(now())
+  updated_at    DateTime  @updatedAt
+  notes         String?
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId, is_active])
+}
+
+enum Role {
+  Admin
+  Coach
+  Parent
+  Wrestler
+  Staff
+  Volunteer
+  SuperAdmin
+  Referee
+}
+
+enum Division {
+  SixU
+  EightU
+  TenU
+  TwelveU
+  HighSchool
+  OpenDiv
+}
+
+enum TournamentStatus {
+  UPCOMING
+  ONGOING
+  COMPLETED
+  CANCELED
+}
+
+enum NotificationType {
+  REGISTRATION
+  WEIGH_IN
+  MATCH_START
+  MATCH_RESULT
+  NEXT_ROUND
+  ON_DECK
+  GENERAL
+  IN_THE_HOLE
+  MATCH_AWARENESS
+}
+
+enum RegistrationStatus {
+  PENDING
+  PAID
+  CANCELLED
+}
+
+enum PaymentStatus {
+  INITIATED
+  SUCCEEDED
+  FAILED
+  REFUNDED
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  PAST_DUE
+  CANCELED
+  UNPAID
+}
+
+enum AffiliationType {
+  OPEN
+  SCHOOL
+  CLUB
+}
+
+enum WeighInMode {
+  ONSITE
+  HOME
+  HYBRID
+}
+
+enum MassUnit {
+  LBS
+  KG
+}
+
+enum WeighInSource {
+  ONSITE
+  HOME
+}
+
+enum WeighInStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum WeightLogSource {
+  SELF
+  COACH
+  SCALE
+  UNKNOWN
+}
